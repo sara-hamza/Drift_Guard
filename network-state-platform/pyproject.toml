@@ -38,7 +38,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # Tests assert freely and use hardcoded sample credentials.
-"tests/**" = ["S101", "S105", "S106", "T20"]
+"tests/**" = ["S101", "S105", "S106", "S107", "T20"]
 # Alembic templates and env are generated//driven by the tool.
 "backend/alembic/env.py" = ["ALL"]
 # Operator-facing lab scripts intentionally print progress.
@@ -76,6 +76,9 @@ ignore_errors = true
 testpaths = ["tests"]
 pythonpath = ["backend"]
 asyncio_mode = "auto"
+# Each test gets its own loop; fixtures follow, so no async resource is shared
+# across loops (see tests/conftest.py).
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers --strict-config"
 markers = [
     "integration: needs a live Postgres (started by docker compose)",
