@@ -1,0 +1,14 @@
+# Dev/test-only deps (kept out of the runtime image).
+-r requirements.txt
+pytest==8.3.4
+pytest-asyncio==0.25.2
+
+# --- Quality gates (run by `make check` and CI) ---
+ruff==0.8.6
+mypy==1.14.1
+pytest-cov==6.0.0
+
+# --- Integration/API testing ---
+# httpx powers Starlette's ASGI test client; asgi-lifespan runs startup/shutdown
+# hooks so the bootstrap step is exercised the same way it is in production.
+asgi-lifespan==2.1.0

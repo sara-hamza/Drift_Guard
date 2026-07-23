@@ -1,0 +1,37 @@
+name: oxidized
+
+# Oxidized — the actual-state collector. It SSHes to the lab devices and commits each
+# configuration into ./data/configs.git, which the drift platform then reads read-only.
+#
+# Previously this ran as an unmanaged `docker run`, which is how its configuration
+# quietly drifted (stale mgmt IPs in router.db) and why it did not come back after a
+# host reboot. Defining it here makes it reproducible: `docker compose up -d`.
+
+services:
+  oxidized:
+    image: oxidized/oxidized:latest
+    container_name: oxidized
+    # It did not restart after the host rebooted, which silently stopped all backups.
+    restart: unless-stopped
+    networks:
+      - clab
+    ports:
+      # Bind the host side to IPv4 explicitly. With an empty host IP, Docker publishes
+      # on BOTH stacks whenever the attached network has IPv6 enabled (the containerlab
+      # `clab` network does). Oxidized's web server listens on 0.0.0.0 only — IPv4 —
+      # so the IPv6 mapping pointed at a port nothing was listening on. `localhost`
+      # resolves to ::1 first, so every browser and curl request hung on that dead
+      # IPv6 path while 127.0.0.1 worked fine.
+      - "0.0.0.0:8888:8888"
+    volumes:
+      # Oxidized's own configuration: config, router.db (device list), and the SR Linux model.
+      - ./config:/home/oxidized/.config/oxidized
+      # The Git repository Oxidized writes backups into — the platform's actual-state source.
+      - ./data:/oxidized-data
+
+networks:
+  # Created by containerlab when the topology is deployed; the devices live here, so
+  # Oxidized joins it to reach them by container name via Docker's embedded DNS.
+  # Declared external so a redeploy of the lab owns the network's lifecycle, not this file.
+  clab:
+    external: true

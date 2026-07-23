@@ -1,0 +1,13 @@
+# Keep the build context small and ensure no local secrets or caches reach the image.
+.env
+*.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+tests/

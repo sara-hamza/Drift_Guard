@@ -1,0 +1,69 @@
+# ---------------------------------------------------------------------------
+# Secrets — never commit
+# ---------------------------------------------------------------------------
+# Real credentials live in .env; .env.example is the committed template.
+.env
+*.env
+!.env.example
+!*.env.example
+
+# Oxidized's config holds device SSH credentials. `config.example` is committed
+# in its place; copy it to `config` and fill in the credentials locally.
+oxidized/config/config
+
+# Containerlab-generated TLS material for the lab nodes.
+clab-drift-lab/.tls/
+clab-drift-lab/authorized_keys
+
+# ---------------------------------------------------------------------------
+# Third-party checkouts
+# ---------------------------------------------------------------------------
+# Upstream netbox-docker clone; it carries its own .git and is not our source.
+netbox/
+
+# ---------------------------------------------------------------------------
+# Runtime state / generated artifacts
+# ---------------------------------------------------------------------------
+# Oxidized's backup repository and working data — this is collected output, and
+# configs.git is itself a Git repository.
+oxidized/data/
+
+# Oxidized runtime files (pid file and logs live beside its config).
+oxidized/config/pid
+oxidized/config/logs/
+
+# Containerlab per-node runtime directories and generated inventories.
+clab-drift-lab/r1/
+clab-drift-lab/r2/
+clab-drift-lab/r3/
+clab-drift-lab/ansible-inventory.yml
+clab-drift-lab/nornir-simple-inventory.yml
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# ---------------------------------------------------------------------------
+# Node / frontend
+# ---------------------------------------------------------------------------
+node_modules/
+dist/
+
+# ---------------------------------------------------------------------------
+# Editors / OS
+# ---------------------------------------------------------------------------
+.DS_Store
+.idea/
+.vscode/
+*.swp

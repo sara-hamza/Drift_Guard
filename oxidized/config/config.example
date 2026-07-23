@@ -1,0 +1,49 @@
+---
+# TEMPLATE — copy to `config` and fill in real device credentials:
+#
+#     cp config/config.example config/config
+#
+# `config` is gitignored because it holds device SSH credentials in plaintext
+# (Oxidized has no native secret-substitution). The placeholders below are NOT
+# expanded by Oxidized; replace them literally.
+# Oxidized configuration for the drift-lab (Nokia SR Linux r1/r2/r3).
+# Global credentials + model; per-device rows live in router.db.
+username: "${OXIDIZED_DEVICE_USERNAME}"        # replace locally; see README
+password: "${OXIDIZED_DEVICE_PASSWORD}"        # replace locally; see README
+model: srlinux
+resolve_dns: false
+interval: 3600            # seconds between backup cycles (initial run is immediate)
+use_syslog: false
+debug: false
+threads: 3
+timeout: 60
+retries: 2
+rest: 0.0.0.0:8888        # REST API — lets us trigger/inspect backups
+next_adds_job: false
+pid: "/home/oxidized/.config/oxidized/pid"
+vars: {}
+
+input:
+  default: ssh
+  debug: false
+  ssh:
+    secure: false         # lab: do not verify device host keys
+
+output:
+  default: git
+  git:
+    user: oxidized
+    email: oxidized@drift-lab
+    single_repo: true
+    repo: "/oxidized-data/configs.git"
+
+source:
+  default: csv
+  csv:
+    file: "/home/oxidized/.config/oxidized/router.db"
+    delimiter: !ruby/regexp /:/
+    map:
+      name: 0
+      ip: 1
+
+model_map: {}

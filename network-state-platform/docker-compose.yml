@@ -1,0 +1,205 @@
+name: nsmp
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    # Hardening: drop all Linux capabilities (none of these need any) and forbid
+    # privilege escalation. Resource limits keep one runaway service from starving
+    # the host — a sync over a very large Oxidized repo is the realistic case.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Postgres' entrypoint chowns the data dir and drops to the postgres user.
+    cap_add:
+      - CHOWN
+      - FOWNER
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
+    mem_limit: 1g
+    cpus: "2.0"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - nsmp-pgdata:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"   # host 5433 -> avoid clashing with any local 5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: valkey/valkey:8-alpine
+    # Hardening: drop all Linux capabilities (none of these need any) and forbid
+    # privilege escalation. Resource limits keep one runaway service from starving
+    # the host — a sync over a very large Oxidized repo is the realistic case.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Valkey drops from root to its own unprivileged user at startup.
+    cap_add:
+      - SETUID
+      - SETGID
+    mem_limit: 256m
+    cpus: "1.0"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    # Hardening: drop all Linux capabilities (none of these need any) and forbid
+    # privilege escalation. Resource limits keep one runaway service from starving
+    # the host — a sync over a very large Oxidized repo is the realistic case.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    cpus: "2.0"
+    env_file: .env
+    environment:
+      # The api is the single owner of schema migrations; worker/beat must not race it.
+      WAIT_FOR_DB: "1"
+      RUN_MIGRATIONS: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets containers reach NetBox on the host
+    volumes:
+      # The Oxidized Git repo is the actual-state source. Bind-mounted READ-ONLY so
+      # there is one source of truth (Oxidized owns it) and the platform provably
+      # cannot write to it. OXIDIZED_GIT_URL points at /data/oxidized/configs.git.
+      - ${OXIDIZED_DATA_DIR:-../oxidized/data}:/data/oxidized:ro
+      # The working copy the reader clones into, shared with the worker so
+      # /config/diff reads the same checkout the sync produced.
+      - nsmp-oxicache:/data/oxidized-cache
+    ports:
+      - "8081:8080"   # http://localhost:8081/docs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build: ./backend
+    # Hardening: drop all Linux capabilities (none of these need any) and forbid
+    # privilege escalation. Resource limits keep one runaway service from starving
+    # the host — a sync over a very large Oxidized repo is the realistic case.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    cpus: "2.0"
+    command: celery -A app.worker.celery_app worker --loglevel=INFO
+    env_file: .env
+    environment:
+      WAIT_FOR_DB: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      # Start after the api has applied migrations, so tasks never hit an old schema.
+      api:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Same read-only source repo + shared clone cache as the api service.
+      - ${OXIDIZED_DATA_DIR:-../oxidized/data}:/data/oxidized:ro
+      - nsmp-oxicache:/data/oxidized-cache
+
+  beat:
+    build: ./backend
+    # Hardening: drop all Linux capabilities (none of these need any) and forbid
+    # privilege escalation. Resource limits keep one runaway service from starving
+    # the host — a sync over a very large Oxidized repo is the realistic case.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    cpus: "0.5"
+    command: celery -A app.worker.celery_app beat --loglevel=INFO
+    env_file: .env
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    # Hardening: drop all Linux capabilities (none of these need any) and forbid
+    # privilege escalation. Resource limits keep one runaway service from starving
+    # the host — a sync over a very large Oxidized repo is the realistic case.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # nginx binds port 80 and drops its workers to the nginx user.
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+      - NET_BIND_SERVICE
+    mem_limit: 128m
+    cpus: "0.5"
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "5173:80"   # http://localhost:5173 — the drift dashboard
+    healthcheck:
+      # 127.0.0.1, not localhost: nginx `listen 80` binds IPv4 only, and busybox wget
+      # resolves localhost to ::1 first, which would fail against a healthy server.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Quality gates, run in a production-identical image (same Python and pinned deps
+  # as the runtime stage). Behind a profile so `docker compose up` never starts it:
+  #     docker compose run --rm tests            # unit + integration + api
+  #     docker compose run --rm tests <pytest args>
+  tests:
+    build:
+      context: ./backend
+      target: dev
+    profiles: ["tools"]
+    env_file: .env
+    environment:
+      # Point at the compose Postgres so integration tests hit a real database.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      PYTHONPATH: /app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    working_dir: /work
+    volumes:
+      - ./tests:/work/tests:ro
+      - ./pyproject.toml:/work/pyproject.toml:ro
+      # Mount the source over the image's copy so the suite always exercises the
+      # working tree. The image still supplies the interpreter and pinned
+      # dependencies, so this stays production-identical where it matters — without
+      # needing a rebuild before every run.
+      - ./backend/app:/app/app:ro
+    entrypoint: ["pytest"]
+    command: ["-q"]
+
+volumes:
+  nsmp-pgdata:
+  nsmp-oxicache:

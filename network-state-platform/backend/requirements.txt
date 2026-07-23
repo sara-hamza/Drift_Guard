@@ -1,0 +1,34 @@
+# --- Web / API ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic-settings==2.7.1
+
+# --- Database ---
+sqlalchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+alembic==1.14.0
+
+# --- Tasks / cache ---
+celery==5.4.0
+redis==5.2.1
+
+# --- Integrations ---
+pynetbox==7.8.0
+GitPython==3.1.44
+httpx==0.28.1
+
+# --- Auth ---
+python-jose[cryptography]==3.3.0
+# bcrypt directly rather than passlib: passlib 1.7.4 (last released 2020) mis-calls
+# modern bcrypt backends and fails verification with a bogus "password cannot be
+# longer than 72 bytes" on short passwords. bcrypt's own API is small and maintained.
+bcrypt==5.0.0
+# Form parsing for the OAuth2 password flow on POST /auth/token, which also wires up
+# the Authorize button in Swagger.
+python-multipart==0.0.20
+
+# --- Observability ---
+prometheus-client==0.21.1
+
+# NOTE: pybatfish + pandas + ttp are added at Step 5 (parser-engine) to keep the
+# Step-1 image lean and the build fast.

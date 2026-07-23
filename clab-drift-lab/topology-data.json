@@ -1,0 +1,164 @@
+{
+  "name": "drift-lab",
+  "type": "clab",
+  "clab": {
+    "config": {
+      "prefix": "clab",
+      "mgmt": {
+        "network": "clab",
+        "bridge": "br-e9bb4a6977d8",
+        "ipv4-subnet": "172.20.20.0/24",
+        "ipv4-gw": "172.20.20.1",
+        "ipv6-subnet": "3fff:172:20:20::/64",
+        "ipv6-gw": "3fff:172:20:20::1",
+        "external-access": true
+      }
+    }
+  },
+  "ssh-pub-keys": [],
+  "nodes": {
+    "r1": {
+      "index": "0",
+      "shortname": "r1",
+      "longname": "clab-drift-lab-r1",
+      "fqdn": "r1.drift-lab.io",
+      "group": "",
+      "labdir": "/home/hamza-abid/SOT/clab-drift-lab/r1",
+      "kind": "nokia_srlinux",
+      "image": "ghcr.io/nokia/srlinux",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.3",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::3",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "1a:ee:00:00:00:00",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-e9bb4a6977d8",
+        "clab-node-group": "",
+        "clab-node-kind": "nokia_srlinux",
+        "clab-node-lab-dir": "/home/hamza-abid/SOT/clab-drift-lab/r1",
+        "clab-node-longname": "clab-drift-lab-r1",
+        "clab-node-name": "r1",
+        "clab-node-type": "ixr-d2l",
+        "clab-owner": "hamza-abid",
+        "clab-topo-file": "/home/hamza-abid/SOT/topology.clab.yml",
+        "containerlab": "drift-lab"
+      },
+      "port-bindings": [
+      ]
+    },
+    "r2": {
+      "index": "1",
+      "shortname": "r2",
+      "longname": "clab-drift-lab-r2",
+      "fqdn": "r2.drift-lab.io",
+      "group": "",
+      "labdir": "/home/hamza-abid/SOT/clab-drift-lab/r2",
+      "kind": "nokia_srlinux",
+      "image": "ghcr.io/nokia/srlinux",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.4",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::4",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "1a:71:01:00:00:00",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-e9bb4a6977d8",
+        "clab-node-group": "",
+        "clab-node-kind": "nokia_srlinux",
+        "clab-node-lab-dir": "/home/hamza-abid/SOT/clab-drift-lab/r2",
+        "clab-node-longname": "clab-drift-lab-r2",
+        "clab-node-name": "r2",
+        "clab-node-type": "ixr-d2l",
+        "clab-owner": "hamza-abid",
+        "clab-topo-file": "/home/hamza-abid/SOT/topology.clab.yml",
+        "containerlab": "drift-lab"
+      },
+      "port-bindings": [
+      ]
+    },
+    "r3": {
+      "index": "2",
+      "shortname": "r3",
+      "longname": "clab-drift-lab-r3",
+      "fqdn": "r3.drift-lab.io",
+      "group": "",
+      "labdir": "/home/hamza-abid/SOT/clab-drift-lab/r3",
+      "kind": "nokia_srlinux",
+      "image": "ghcr.io/nokia/srlinux",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.2",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::2",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "1a:02:02:00:00:00",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-e9bb4a6977d8",
+        "clab-node-group": "",
+        "clab-node-kind": "nokia_srlinux",
+        "clab-node-lab-dir": "/home/hamza-abid/SOT/clab-drift-lab/r3",
+        "clab-node-longname": "clab-drift-lab-r3",
+        "clab-node-name": "r3",
+        "clab-node-type": "ixr-d2l",
+        "clab-owner": "hamza-abid",
+        "clab-topo-file": "/home/hamza-abid/SOT/topology.clab.yml",
+        "containerlab": "drift-lab"
+      },
+      "port-bindings": [
+      ]
+    }
+  },
+  "links": [
+    {
+      "endpoints": {
+        "a": {
+          "node": "r1",
+          "interface": "e1-1",
+          "mac": "aa:c1:ab:ec:d4:f9",
+          "peer": "z"
+        },
+        "z": {
+          "node": "r2",
+          "interface": "e1-1",
+          "mac": "aa:c1:ab:48:31:c6",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "r2",
+          "interface": "e1-2",
+          "mac": "aa:c1:ab:a3:e9:a8",
+          "peer": "z"
+        },
+        "z": {
+          "node": "r3",
+          "interface": "e1-1",
+          "mac": "aa:c1:ab:90:e6:23",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "r3",
+          "interface": "e1-2",
+          "mac": "aa:c1:ab:60:ba:91",
+          "peer": "z"
+        },
+        "z": {
+          "node": "r1",
+          "interface": "e1-2",
+          "mac": "aa:c1:ab:be:e3:2a",
+          "peer": "a"
+        }
+      }
+    }
+  ]
+}
