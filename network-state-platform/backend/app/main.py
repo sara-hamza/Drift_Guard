@@ -10,9 +10,12 @@ from app.api.router import api_router
 from app.core.audit import AuditMiddleware
 from app.core.bootstrap import bootstrap
 from app.core.config import settings
+from app.core.errors import register_exception_handlers
+from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import engine
 
-logging.basicConfig(level=settings.log_level)
+# JSON lines in deployed environments; human-readable text for local development.
+configure_logging(settings.log_level, json_output=settings.environment != "development")
 logger = logging.getLogger("nsmp")
 
 
@@ -37,8 +40,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Records every mutating /api call in `audit_logs` (design §6).
+register_exception_handlers(app)
+
+# Middleware runs outermost-last, so RequestIdMiddleware is added last to run first:
+# the correlation id must exist before auditing or any handler logs anything.
 app.add_middleware(AuditMiddleware)
+app.add_middleware(RequestIdMiddleware)
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)
 

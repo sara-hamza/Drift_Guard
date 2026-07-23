@@ -28,6 +28,8 @@ from pathlib import Path
 from git import Repo
 from git.exc import GitCommandError, InvalidGitRepositoryError, NoSuchPathError
 
+from app.core.config import settings
+
 logger = logging.getLogger("nsmp.oxidized")
 
 
@@ -50,10 +52,19 @@ class CommitInfo:
 class OxidizedRepo:
     """A thin, read-only wrapper over the Oxidized Git backup repository."""
 
-    def __init__(self, source: str, branch: str = "master", work_dir: str = "/data/oxidized-cache"):
+    def __init__(
+        self,
+        source: str,
+        branch: str = "master",
+        work_dir: str = "/data/oxidized-cache",
+        timeout: int | None = None,
+    ):
         self.source = source
         self.branch = branch
         self.work_dir = work_dir
+        # Clone/fetch against an unreachable remote otherwise blocks forever, holding
+        # the worker. GitPython kills the child process once this elapses.
+        self.timeout = timeout if timeout is not None else settings.oxidized_git_timeout
         self._repo: Repo | None = None
         # basename/relpath (lower-cased) -> repo-relative path. Built lazily.
         self._index: dict[str, str] | None = None
@@ -80,9 +91,9 @@ class OxidizedRepo:
             repo = self._clone()
         else:
             try:
-                repo.remotes.origin.fetch(prune=True)
+                repo.remotes.origin.fetch(prune=True, kill_after_timeout=self.timeout)
                 repo.git.checkout(self.branch)
-                repo.remotes.origin.pull(self.branch)
+                repo.remotes.origin.pull(self.branch, kill_after_timeout=self.timeout)
             except GitCommandError as exc:
                 logger.warning("oxidized pull failed (%s); re-cloning %s", exc, self.work_dir)
                 repo = self._reclone()
@@ -126,14 +137,16 @@ class OxidizedRepo:
         Path(self.work_dir).parent.mkdir(parents=True, exist_ok=True)
         self._clear_work_dir()
         try:
-            return Repo.clone_from(self.source, self.work_dir, branch=self.branch)
+            return Repo.clone_from(
+                self.source, self.work_dir, branch=self.branch, kill_after_timeout=self.timeout
+            )
         except GitCommandError as exc:
             # Requested branch may not exist under that name (master vs main) — take the default.
             logger.warning(
                 "clone of branch %s failed (%s); cloning default branch", self.branch, exc
             )
             self._clear_work_dir()
-            return Repo.clone_from(self.source, self.work_dir)
+            return Repo.clone_from(self.source, self.work_dir, kill_after_timeout=self.timeout)
 
     def _reclone(self) -> Repo:
         return self._clone()
