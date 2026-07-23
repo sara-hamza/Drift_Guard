@@ -1,0 +1,130 @@
+name: CI
+
+# Runs the same gates as `make check`, so a clean local run means a green pipeline.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Supersede in-flight runs for the same ref; the newest commit is the one that matters.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"   # must match backend/Dockerfile
+
+jobs:
+  lint:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: network-state-platform/backend/requirements-dev.txt
+      - name: Install dependencies
+        working-directory: network-state-platform
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+      - name: Ruff (lint)
+        working-directory: network-state-platform
+        run: ruff check backend tests
+      - name: Ruff (format check)
+        working-directory: network-state-platform
+        run: ruff format --check backend tests
+      - name: mypy
+        working-directory: network-state-platform
+        run: mypy
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nsmp
+          POSTGRES_PASSWORD: nsmp
+          POSTGRES_DB: nsmp
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nsmp -d nsmp"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Integration tests create and drop their own <db>_test database.
+      DATABASE_URL: postgresql+asyncpg://nsmp:nsmp@localhost:5432/nsmp
+      SECRET_KEY: ci-secret-key-not-used-outside-continuous-integration
+      ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: network-state-platform/backend/requirements-dev.txt
+      - name: Install dependencies
+        working-directory: network-state-platform
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+      - name: Run tests with coverage
+        working-directory: network-state-platform
+        env:
+          PYTHONPATH: backend
+        run: pytest tests --cov --cov-report=xml --cov-report=term
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: network-state-platform/coverage.xml
+
+  build:
+    name: Build images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      # Proves both stages build; the dev stage is what the test image uses.
+      - name: Build backend (runtime)
+        uses: docker/build-push-action@v6
+        with:
+          context: network-state-platform/backend
+          target: runtime
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: network-state-platform/frontend
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  security:
+    name: Security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Fails the build on a committed secret — the last line of defence behind
+      # .gitignore and the pre-commit hook.
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Scan dependencies and images for known CVEs
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: network-state-platform
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true

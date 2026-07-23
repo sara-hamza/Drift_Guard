@@ -60,17 +60,36 @@ Both sides are normalized into one vendor-neutral canonical schema, then diffed.
 Adding a vendor means adding a parser plugin behind `BaseParser` — the drift engine
 never learns a vendor-specific fact.
 
-## Running tests
+## Development
 
 ```bash
-cd backend
-pip install -r requirements-dev.txt
-python -m pytest ../tests -v
+make install     # venv + dev dependencies + pre-commit hooks
+make check       # lint, type check, unit tests — the same gates CI runs
+make test-all    # everything, including tests that need Postgres
+make help        # all targets
 ```
 
-60 unit tests cover the Oxidized Git integration, the SR Linux parser (both capture
-formats), the drift diff, and the auth primitives (bcrypt, JWT, role hierarchy). No
-database, network, or running device required.
+Tests run **inside a production-identical image** (`docker compose run --rm tests`),
+not the host venv: it has the same Python and the same pinned dependencies as
+production. This is not incidental — pinned SQLAlchemy does not import on Python 3.14,
+so a host venv can silently disagree with what actually ships.
+
+125 tests:
+
+| Suite | Covers |
+|-------|--------|
+| `tests/unit` | Oxidized Git integration, SR Linux parser (both capture formats), drift diff, auth primitives |
+| `tests/api` | RBAC matrix (every route × every role), auth and user administration, audit logging |
+| `tests/integration` | Drift lifecycle against real PostgreSQL — upsert, resolve, reopen, ack survival |
+
+API and integration tests run the real app against a real database, each in a
+transaction that is rolled back. Celery dispatch is stubbed, so running the suite never
+triggers real syncs against a live lab.
+
+## Operations
+
+See [`documentation/RUNBOOK.md`](documentation/RUNBOOK.md) for deploy, upgrade,
+rollback, diagnosis, backup/restore and data-retention procedures.
 
 ## Status (Stuart's phases)
 
