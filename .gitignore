@@ -28,9 +28,10 @@ netbox/
 # configs.git is itself a Git repository.
 oxidized/data/
 
-# Oxidized runtime files (pid file and logs live beside its config).
+# Oxidized runtime files (pid file, logs, and crash dumps live beside its config).
 oxidized/config/pid
 oxidized/config/logs/
+oxidized/config/crashes/
 
 # Containerlab per-node runtime directories and generated inventories.
 clab-drift-lab/r1/
